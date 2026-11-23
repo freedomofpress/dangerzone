@@ -490,6 +490,11 @@ class TestCliIO(TestCli):
 
     def test_stdin_output(self, tmp_path: Path) -> None:
         """dangerzone - --output-filename writes safe PDF to that file."""
+        # Fix the random seed to ensure the random filter
+        # which alters pixels from the container image is
+        # applied both times the same way.
+        seed = 42  # Universe agrees.
+        mocker.patch.object(base, "secrets", random.Random(seed))
         output_filename = tmp_path / "safe-from-stdin.pdf"
         assert not output_filename.exists()
         result = self.run_cli_stdin(["-", "--output-filename", str(output_filename)])

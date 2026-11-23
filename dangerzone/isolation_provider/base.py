@@ -3,6 +3,7 @@ import logging
 import multiprocessing as mp
 import os
 import platform
+import secrets
 import signal
 import subprocess
 import sys
@@ -49,6 +50,15 @@ def _signal_process_group(p: subprocess.Popen, signo: int) -> None:
             f"Unexpected error while sending signal {signo} to the"
             f"document-to-pixels process group (PID: {p.pid})"
         )
+
+
+def apply_filter(pixels: bytes) -> bytes:
+    """Randomly and slightly change attacker-controlled pixels"""
+    origin = bytearray(range(256))
+    to = bytearray(
+        min(255, max(0, x + secrets.choice([-2, -1, 0, 1, 2]))) for x in origin
+    )
+    return pixels.translate(bytearray.maketrans(origin, to))
 
 
 def terminate_process_group(p: subprocess.Popen) -> None:
@@ -282,13 +292,15 @@ class IsolationProvider(ABC):
                         num_pixels,
                     )
 
+                    filtered_pixels = apply_filter(untrusted_pixels)
+
                     # ... and send them to the OCR worker pool...
                     if ocr_lang:
                         assert ocr_pool is not None
                         assert tessdata_dir is not None
                         future = ocr_pool.submit(
                             _ocr_page_worker,
-                            untrusted_pixels,
+                            filtered_pixels,
                             width,
                             height,
                             ocr_lang,
@@ -301,7 +313,7 @@ class IsolationProvider(ABC):
                     else:
                         # ... Or process immediately (if no OCR is requested)
                         page_pdf = self.pixels_to_pdf_page(
-                            untrusted_pixels,
+                            filtered_pixels,
                             width,
                             height,
                         )

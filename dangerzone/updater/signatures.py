@@ -356,6 +356,11 @@ def upgrade_container_image_airgapped(
         if expected_manifest != index_manifest:
             raise errors.InvalidDangerzoneManifest()
 
+        image_digest_with_prefix = expected_manifest["manifests"][0]["digest"]
+
+        # We only retrieve this to ensure the digest matches.
+        get_blob_from_archive(image_digest_with_prefix, archive)
+
         signature_filename = _get_signature_filename(dz_manifest)
 
         sigs = get_member_from_archive(archive, signature_filename.as_posix())
@@ -378,9 +383,8 @@ def upgrade_container_image_airgapped(
         raise errors.InvalidDangerzoneManifest(
             f"Contains more than one manifest: {expected_manifest['manifests']}"
         )
-    image_digest = (
-        expected_manifest["manifests"][0].get("digest").replace("sha256:", "")
-    )
+
+    image_digest = image_digest_with_prefix.replace("sha256:", "")
     validate_digest(image_digest)
     verify_signatures(signatures, image_digest, pubkey)
     runtime.load_image_tarball(container_tar)
@@ -396,7 +400,11 @@ def upgrade_container_image_airgapped(
 def get_blob_from_archive(digest: str, archive: tarfile.TarFile) -> bytes:
     """Read the blob with the given digest from the given archive and return its content."""
     relpath = _get_blob_path(digest)
-    return get_member_from_archive(archive, relpath.as_posix())
+    blob = get_member_from_archive(archive, relpath.as_posix())
+    computed_digest = sha256(blob).hexdigest()
+    if digest.removeprefix("sha256:") != computed_digest:
+        raise errors.InvalidImageArchive()
+    return blob
 
 
 def convert_oci_images_signatures(

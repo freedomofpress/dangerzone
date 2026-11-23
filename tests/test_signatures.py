@@ -1,5 +1,8 @@
+import io
 import json
+import tarfile
 from collections.abc import Callable
+from hashlib import sha256
 from operator import attrgetter
 from pathlib import Path
 from typing import Any
@@ -12,6 +15,7 @@ from dangerzone.updater import errors
 from dangerzone.updater.cosign import _COSIGN_BINARY
 from dangerzone.updater.signatures import (
     Signature,
+    get_blob_from_archive,
     get_log_index_from_signatures,
     get_remote_digest_and_logindex,
     get_remote_signatures,
@@ -311,3 +315,27 @@ def test_verify_signatures_empty_list() -> None:
 
 def test_verify_signatures_not_0() -> None:
     pass
+
+
+def _archive_with_blob(path: Path, digest: str, content: bytes) -> tarfile.TarFile:
+    with tarfile.open(path, "w") as archive:
+        info = tarfile.TarInfo(f"./blobs/sha256/{digest}")
+        info.size = len(content)
+        archive.addfile(info, io.BytesIO(content))
+    return tarfile.open(path)
+
+
+@pytest.mark.parametrize("prefix", ["sha256:", ""])
+def test_get_blob_from_archive(tmp_path: Path, prefix: str) -> None:
+    digest = sha256(b"blob").hexdigest()
+    with _archive_with_blob(tmp_path / "container.tar", digest, b"blob") as archive:
+        assert get_blob_from_archive(prefix + digest, archive) == b"blob"
+
+
+def test_get_blob_from_archive_tampered(tmp_path: Path) -> None:
+    digest = sha256(b"blob").hexdigest()
+    with (
+        _archive_with_blob(tmp_path / "container.tar", digest, b"tampered") as archive,
+        pytest.raises(errors.InvalidImageArchive),
+    ):
+        get_blob_from_archive("sha256:" + digest, archive)

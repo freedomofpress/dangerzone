@@ -1,4 +1,5 @@
 import functools
+import html
 import logging
 import os
 import platform
@@ -1741,7 +1742,8 @@ class DocumentWidget(QtWidgets.QWidget):
             QtCore.Qt.AlignVCenter | QtCore.Qt.AlignLeft
         )
         doc_name = os.path.basename(self.document.input_filename)
-        self.dangerous_doc_label.setToolTip(doc_name)
+        self.dangerous_doc_label.setTextFormat(QtCore.Qt.PlainText)
+        self.dangerous_doc_label.setToolTip(f"<p>{html.escape(doc_name)}</p>")
         self.dangerous_doc_label.setMinimumWidth(200)
         self.dangerous_doc_label.setMaximumWidth(200)
         # Elide text with '...' when the filename is too long for the label width
@@ -1783,11 +1785,11 @@ class DocumentWidget(QtWidgets.QWidget):
         if error:
             self.error = True
             self.error_label.setText(text)
-            self.error_label.setToolTip(text)
+            self.error_label.setToolTip(f"<p>{html.escape(text)}</p>")
             self.error_label.show()
             self.progress.hide()
         else:
-            self.progress.setToolTip(text)
+            self.progress.setToolTip(f"<p>{html.escape(text)}</p>")
             self.progress.setValue(percentage)
 
     def load_status_image(self, filename: str) -> QtGui.QPixmap:

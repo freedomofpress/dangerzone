@@ -234,6 +234,10 @@ convert the documents within a secure sandbox.
 sed -i 's/<3.15/<3.16/' pyproject.toml
 %endif
 
+# Use Pyside6 on Fedora, as -Essentials doesn't exist there, and Fedora's
+# Pyside6 doesn't ship offending packages like QtPdf, QtWebView and the like.
+sed -i 's/^PySide6-Essentials = /PySide6 = /' pyproject.toml
+
 %generate_buildrequires
 %pyproject_buildrequires -R
 

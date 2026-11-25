@@ -4,6 +4,7 @@ import os
 import platform
 import re
 import secrets
+import stat
 import sys
 from io import BytesIO
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -115,6 +116,28 @@ class Document:
         if not os.access(self.default_archive_dir.parent, os.W_OK):
             raise errors.UnwriteableArchiveDirException()
 
+    @staticmethod
+    def _is_dir_link(path: Path) -> bool:
+        """Check if a path is a symlink"""
+        if path.is_symlink():
+            return True
+        if platform.system() == "Windows":
+            try:
+                return os.lstat(path).st_reparse_tag in (  # type: ignore[attr-defined]
+                    stat.IO_REPARSE_TAG_SYMLINK,  # type: ignore[attr-defined]
+                    stat.IO_REPARSE_TAG_MOUNT_POINT,  # type: ignore[attr-defined]
+                )
+            except OSError:
+                return False
+        return False
+
+    @staticmethod
+    def _remove_link(path: Path) -> None:
+        try:
+            path.unlink()
+        except (IsADirectoryError, PermissionError):
+            path.rmdir()
+
     @property
     def input_filename(self) -> str:
         if self._input_filename is None:
@@ -193,6 +216,10 @@ class Document:
         old_file_path = Path(self.input_filename)
         new_file_path = archive_dir / old_file_path.name
         log.debug(f"Archiving doc {self.id} to {new_file_path}")
+        if self._is_dir_link(archive_dir):
+            # If we find a symlink, replace it with a real directory instead.
+            log.warning(f"Replacing symbolic link {archive_dir} with a directory")
+            self._remove_link(archive_dir)
         Path.mkdir(archive_dir, exist_ok=True)
         # On Windows, moving the file will fail if it already exists.
         new_file_path.unlink(missing_ok=True)

@@ -219,7 +219,10 @@ class Document:
         archive_dir = self.default_archive_dir
         old_file_path = Path(self.input_filename)
         new_file_path = archive_dir / old_file_path.name
-        log.debug(f"Archiving doc {self.id} to {new_file_path}")
+        log.debug(
+            f"Archiving doc {self.id} to"
+            f" {util.replace_control_chars(str(new_file_path))}"
+        )
         if self._is_dir_link(archive_dir):
             # If we find a symlink, replace it with a real directory instead.
             log.warning(

@@ -1,6 +1,7 @@
 import copy
 import os
 import platform
+import random
 import re
 import shutil
 import sys
@@ -17,6 +18,7 @@ from strip_ansi import strip_ansi
 from dangerzone import errors
 from dangerzone.cli import display_banner, run
 from dangerzone.document import ARCHIVE_SUBDIR, SAFE_EXTENSION
+from dangerzone.isolation_provider import base
 from dangerzone.isolation_provider.qubes import is_qubes_native_conversion
 
 from .conftest import for_each_doc
@@ -488,7 +490,7 @@ class TestCliIO(TestCli):
         assert result.stdout_bytes.startswith(b"%PDF")
         assert "Safe PDF written successfully to stdout" in result.output
 
-    def test_stdin_output(self, tmp_path: Path) -> None:
+    def test_stdin_output(self, tmp_path: Path, mocker: MockerFixture) -> None:
         """dangerzone - --output-filename writes safe PDF to that file."""
         # Fix the random seed to ensure the random filter
         # which alters pixels from the container image is
@@ -503,6 +505,7 @@ class TestCliIO(TestCli):
             data = f.read()
 
         # Try again with stdout as output
+        mocker.patch.object(base, "secrets", random.Random(seed))
         result = self.run_cli_stdin(["-", "-o", "-"])
         result.assert_success()
 

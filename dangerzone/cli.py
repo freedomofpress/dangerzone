@@ -11,7 +11,7 @@ from .isolation_provider.dummy import Dummy
 from .isolation_provider.qubes import Qubes, is_qubes_native_conversion
 from .logic import DangerzoneCore
 from .settings import Settings
-from .util import get_version, replace_control_chars
+from .util import get_version
 
 
 def print_header(s: str) -> None:
@@ -240,7 +240,7 @@ def run(
         else:
             print_header("Safe PDF(s) created successfully")
             for document in documents_safe:
-                click.echo(replace_control_chars(document.output_filename), err=True)
+                click.echo(document.sanitized_output_filename, err=True)
 
         if archive:
             print_header(
@@ -250,7 +250,7 @@ def run(
     if documents_failed != []:
         print_header("Failed to convert document(s)")
         for document in documents_failed:
-            click.echo(replace_control_chars(str(document)), err=True)
+            click.echo(str(document), err=True)
         sys.exit(1)
     sys.exit(0)
 

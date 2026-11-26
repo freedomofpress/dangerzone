@@ -111,6 +111,13 @@ class Document:
             # in unwriteable directory
             raise errors.UnwriteableOutputDirException()
 
+    @staticmethod
+    def sanitize_basename(filename: str) -> str:
+        # NOTE: Sanitize only the name of the file, just in case the parent folders
+        # contain control characters.
+        _sanitized_basename = util.replace_control_chars(Path(filename).name)
+        return str(Path(filename).parent / _sanitized_basename)
+
     def validate_default_archive_dir(self) -> None:
         """Checks if archive dir can be created"""
         if not os.access(self.default_archive_dir.parent, os.W_OK):
@@ -163,7 +170,7 @@ class Document:
     def output_filename(self, filename: str) -> None:
         filename = self.normalize_filename(filename)
         self.validate_output_filename(filename)
-        self._output_filename = filename
+        self._output_filename = self.sanitize_basename(filename)
 
     @property
     def writes_to_stdout(self) -> bool:
@@ -240,7 +247,8 @@ class Document:
 
     @property
     def default_output_filename(self) -> str:
-        return f"{os.path.splitext(self.input_filename)[0]}{self.suffix}"
+        _in = Path(self.sanitize_basename(self.input_filename))
+        return str(_in.parent / (_in.stem + self.suffix))
 
     def announce_id(self) -> None:
         log.info(f"Assigning ID '{self.id}' to doc '{self!s}'")

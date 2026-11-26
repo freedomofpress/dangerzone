@@ -142,9 +142,36 @@ def test_set_output_dir_is_file(sample_pdf: str, tmp_path: Path) -> None:
         d.set_output_dir(file_path)
 
 
-def test_default_output_filename(sample_pdf: str) -> None:
-    d = Document(sample_pdf)
+def test_output_filename_sanitization(tmp_path: Path) -> None:
+    """Test how the output filename handles sanitization."""
+    # Create a file whose name and parent's name contain control characters.
+    input_dir = tmp_path / "dir\u200b"  # U+200B ZERO WIDTH SPACE
+    input_dir.mkdir()
+    input_path = input_dir / "doc\u200b.pdf"
+    input_path.touch()
+
+    # Test 1: Check how the default output filename handles sanitization.
+    d = Document(str(input_path))
+
+    # For the raw output filename, only the name of the file is sanitized.
+    assert d.output_filename == str(input_dir / "doc\ufffd-safe.pdf")
+    # For the sanitized output filename, the parents are sanitized as well.
+    assert d.sanitized_output_filename == str(
+        tmp_path / "dir\ufffd" / "doc\ufffd-safe.pdf"
+    )
     assert d.output_filename.endswith(SAFE_EXTENSION)
+
+    # Test 2: Check how the custom filenames set by the user work.
+    custom_output_filename = str(input_dir / "doc\u200b-custom.pdf")
+    d = Document(str(input_path), output_filename=custom_output_filename)
+
+    # We should sanitize the raw filename, even if the user provided it.
+    assert d.output_filename == str(input_dir / "doc\ufffd-custom.pdf")
+    # ... but we should still sanitize it when printing, just to be on the safe
+    # side.
+    assert d.sanitized_output_filename == str(
+        tmp_path / "dir\ufffd" / "doc\ufffd-custom.pdf"
+    )
 
 
 def test_set_output_filename_suffix(sample_pdf: str) -> None:

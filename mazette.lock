@@ -142,9 +142,9 @@
     "podman": {
       "windows/amd64": {
         "repo": "containers/podman",
-        "download_url": "https://github.com/podman-container-tools/podman/releases/download/v5.8.8/podman-remote-release-windows_amd64.zip",
-        "version": "5.8.8",
-        "checksum": "fca76c07b6afc16b4066a7cebf760d41277310caadef9e7eeb79f394cb154a09",
+        "download_url": "https://github.com/podman-container-tools/podman/releases/download/v5.8.11/podman-remote-release-windows_amd64.zip",
+        "version": "5.8.11",
+        "checksum": "a88a71df9a02fd1502cac4a251e08a248f8e7a8797b0a0e309e790589aa83422",
         "executable": true,
         "destination": "share/vendor/podman",
         "extract": {
@@ -157,9 +157,9 @@
       },
       "darwin/amd64": {
         "repo": "containers/podman",
-        "download_url": "https://github.com/podman-container-tools/podman/releases/download/v5.8.8/podman-remote-release-darwin_amd64.zip",
-        "version": "5.8.8",
-        "checksum": "4c86789110d7fc7ad2759f404f1e9927a01c62512adc072be2099239ab7f6378",
+        "download_url": "https://github.com/podman-container-tools/podman/releases/download/v5.8.11/podman-remote-release-darwin_amd64.zip",
+        "version": "5.8.11",
+        "checksum": "a7ab95bb9d75679fcb9be88ce61c04522925a1e773d8f8e246cd351d1854328d",
         "executable": true,
         "destination": "share/vendor/podman",
         "extract": {
@@ -172,9 +172,9 @@
       },
       "darwin/arm64": {
         "repo": "containers/podman",
-        "download_url": "https://github.com/podman-container-tools/podman/releases/download/v5.8.8/podman-remote-release-darwin_arm64.zip",
-        "version": "5.8.8",
-        "checksum": "17a9bfe3c476f26fc2b098860865c61ff0df9909dad684763aadfde068fe7f28",
+        "download_url": "https://github.com/podman-container-tools/podman/releases/download/v5.8.11/podman-remote-release-darwin_arm64.zip",
+        "version": "5.8.11",
+        "checksum": "ebc16603281c6e1ba5a0ae90ca187b4628a6933bc23cac9d0d5b5f54fad441e7",
         "executable": true,
         "destination": "share/vendor/podman",
         "extract": {
@@ -189,18 +189,18 @@
     "gvproxy": {
       "darwin/amd64": {
         "repo": "containers/gvisor-tap-vsock",
-        "download_url": "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.8.9/gvproxy-darwin",
-        "version": "0.8.9",
-        "checksum": "c6f7b4bc7f21bf810b5cf54e04d979b014c5d96472a03a9e97fe62a00940067c",
+        "download_url": "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.1/gvproxy-darwin",
+        "version": "0.9.1",
+        "checksum": "25d14c07b1aa04a99ceca014be7fb723be045a8884320b59e5b14dbe58e1eff3",
         "executable": true,
         "destination": "share/vendor/podman/gvproxy",
         "extract": false
       },
       "darwin/arm64": {
         "repo": "containers/gvisor-tap-vsock",
-        "download_url": "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.8.9/gvproxy-darwin",
-        "version": "0.8.9",
-        "checksum": "c6f7b4bc7f21bf810b5cf54e04d979b014c5d96472a03a9e97fe62a00940067c",
+        "download_url": "https://github.com/containers/gvisor-tap-vsock/releases/download/v0.9.1/gvproxy-darwin",
+        "version": "0.9.1",
+        "checksum": "25d14c07b1aa04a99ceca014be7fb723be045a8884320b59e5b14dbe58e1eff3",
         "executable": true,
         "destination": "share/vendor/podman/gvproxy",
         "extract": false
@@ -229,27 +229,27 @@
     "machine-os": {
       "darwin/amd64": {
         "repo": "containers/podman-machine-os",
-        "download_url": "https://github.com/podman-container-tools/podman-machine-os/releases/download/v5.8.8/podman-machine.x86_64.applehv.raw.zst",
-        "version": "5.8.8",
-        "checksum": "2dd97018c9793b989d5d5aaa650d94d599daee70117804775d8f3e3f6352d656",
+        "download_url": "https://github.com/podman-container-tools/podman-machine-os/releases/download/v5.8.11/podman-machine.x86_64.applehv.raw.zst",
+        "version": "5.8.11",
+        "checksum": "741ceaaf94b2052a9023f4c5e984be074a06226062906cb80974ceb06ac827f9",
         "executable": false,
         "destination": "share/machine.tar",
         "extract": false
       },
       "darwin/arm64": {
         "repo": "containers/podman-machine-os",
-        "download_url": "https://github.com/podman-container-tools/podman-machine-os/releases/download/v5.8.8/podman-machine.aarch64.applehv.raw.zst",
-        "version": "5.8.8",
-        "checksum": "843dea4b51017a998ede6cf135780b62427927a42309af1ca21bc20832a32180",
+        "download_url": "https://github.com/podman-container-tools/podman-machine-os/releases/download/v5.8.11/podman-machine.aarch64.applehv.raw.zst",
+        "version": "5.8.11",
+        "checksum": "a737e98e930f25134ee234c1684e588bb814e4eab75a30f236bbde2cf0baaecc",
         "executable": false,
         "destination": "share/machine.tar",
         "extract": false
       },
       "windows/amd64": {
         "repo": "containers/podman-machine-os",
-        "download_url": "https://github.com/podman-container-tools/podman-machine-os/releases/download/v5.8.8/podman-machine.x86_64.wsl.tar.zst",
-        "version": "5.8.8",
-        "checksum": "5430a01b07d1827c15588e5016630f32144c27b3a86f5677cbb04acf5bbe722a",
+        "download_url": "https://github.com/podman-container-tools/podman-machine-os/releases/download/v5.8.11/podman-machine.x86_64.wsl.tar.zst",
+        "version": "5.8.11",
+        "checksum": "c1dbe3958325aa05b6e1ae801fe1c04897e046f7aa4e1da4dc1c145a18dc1a5c",
         "executable": false,
         "destination": "share/machine.tar",
         "extract": false
@@ -258,36 +258,36 @@
     "cosign": {
       "darwin/amd64": {
         "repo": "sigstore/cosign",
-        "download_url": "https://github.com/sigstore/cosign/releases/download/v3.1.3/cosign-darwin-amd64",
-        "version": "3.1.3",
-        "checksum": "2347488e5d5b25336644024dfeca5601b190e91197a71a917bda44744aff106c",
+        "download_url": "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-darwin-amd64",
+        "version": "3.1.6",
+        "checksum": "a91eebd5824c1d40a2f3fb730a65f470ec0acf99e5c63dc7b79c322eeb9b5549",
         "executable": true,
         "destination": "share/vendor/cosign",
         "extract": false
       },
       "darwin/arm64": {
         "repo": "sigstore/cosign",
-        "download_url": "https://github.com/sigstore/cosign/releases/download/v3.1.3/cosign-darwin-arm64",
-        "version": "3.1.3",
-        "checksum": "5cf948c2f4dfe59687bdd0b8523709067383e03982cc543475c8a7dc70e92a76",
+        "download_url": "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-darwin-arm64",
+        "version": "3.1.6",
+        "checksum": "0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba",
         "executable": true,
         "destination": "share/vendor/cosign",
         "extract": false
       },
       "linux/amd64": {
         "repo": "sigstore/cosign",
-        "download_url": "https://github.com/sigstore/cosign/releases/download/v3.1.3/cosign-linux-amd64",
-        "version": "3.1.3",
-        "checksum": "4629c757b7618056f8ddd7e2625ae9fdd94c0372a65049520bc7d9df9efc7f71",
+        "download_url": "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64",
+        "version": "3.1.6",
+        "checksum": "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6",
         "executable": true,
         "destination": "share/vendor/cosign",
         "extract": false
       },
       "windows/amd64": {
         "repo": "sigstore/cosign",
-        "download_url": "https://github.com/sigstore/cosign/releases/download/v3.1.3/cosign-windows-amd64.exe",
-        "version": "3.1.3",
-        "checksum": "9fe59be0eca1271873ce019061335eb1ac419b7059202e797828467ddabe33be",
+        "download_url": "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-windows-amd64.exe",
+        "version": "3.1.6",
+        "checksum": "0a5abb35f16b18266d6f3991cb69f8933c4449c1eafb475ae57bde554b273ddf",
         "executable": true,
         "destination": "share/vendor/cosign",
         "extract": false

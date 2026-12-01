@@ -16,40 +16,32 @@ import re
 import mermaidx
 from pymdownx.superfences import SuperFencesException
 
-# A linked node (`click NODE "https://..."`) is wrapped in an <a> that carries
-# its position, and the label of such a node is a group of <text> at the end of
-# the SVG, positioned relatively to the node (hence the x="0"). Newer merman
-# versions keep the node classes (incl. "clickable") in a separate
-# `data-merman-source-classes` attribute, older ones in `class`.
-LINK_RE = re.compile(r'<a [^>]*\btransform="([^"]+)"')
-LINK_LABEL_RE = re.compile(
-    r'<g data-merman-foreignobject="fallback"(?: [\w-]+="[^"]*")*?'
-    r' (?:class|data-merman-source-classes)="[^"]*\bclickable\b[^"]*"'
-    r'(?=><text x="0" )'
+# merman defines the labels once, as an <svg> within <defs>, and draws them with
+# a <use> at the label position.
+LABEL_DEF_RE = re.compile(
+    r'<g id="([^"]+-foreignobject-label-\d+)">(<svg\b(?:(?!<g\b).)*?</svg>)</g>',
+    re.DOTALL,
 )
+LABEL_USE_RE = re.compile(r'<use [^>]*\bhref="#([^"]+-foreignobject-label-\d+)"[^>]*/>')
 
 
-def place_link_labels(svg):
-    """Move the labels of the linked nodes onto their node.
+def inline_labels(svg):
+    """Replace the <use> of each label with the label itself.
 
-    merman leaves them in the top-left corner of the diagram: they are emitted
-    outside of the link, which is the element that holds the node position.
-    They come in the same order as the links, and clicks go through them.
+    The content of a <use> lives in a shadow tree that the stylesheets of the
+    page cannot reach, so the labels would not follow the dark color scheme
+    (see docs/stylesheets/extra.css). Also, the JS bundle of the theme breaks
+    on <use> elements, as it tries to rewrite every `href` in the page.
     """
-    positions = LINK_RE.findall(svg)
-    if len(positions) != len(LINK_LABEL_RE.findall(svg)):
-        raise ValueError("cannot match the linked nodes with their labels")
-    positions = iter(positions)
-    return LINK_LABEL_RE.sub(
-        lambda m: f'{m.group(0)} transform="{next(positions)}" pointer-events="none"',
-        svg,
-    )
+    labels = dict(LABEL_DEF_RE.findall(svg))
+    svg = LABEL_DEF_RE.sub("", svg)
+    return LABEL_USE_RE.sub(lambda m: labels[m.group(1)], svg)
 
 
 def fence(source, language, css_class, options, md, **kwargs):
     """pymdownx.superfences custom fence formatter (see extension docs)."""
     try:
-        svg = place_link_labels(mermaidx.render(source, backend="merman").svg())
+        svg = inline_labels(mermaidx.render(source, backend="merman").svg())
     except Exception as e:
         raise SuperFencesException(f"mermaid rendering failed: {e}") from e
 

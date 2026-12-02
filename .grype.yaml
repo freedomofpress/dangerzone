@@ -14,6 +14,9 @@ ignore:
   # * https://github.com/advisories/GHSA-58r4-6rv3-gfh8
   # * https://github.com/advisories/GHSA-27h8-gf7j-v5hc
   #
+  # Pillow advisories:
+  # * https://advisories.gitlab.com/pypi/pillow/CVE-2026-112902/
+  #
   # Verdict: Dangerzone is not affected because we use Pillow only for docs
   # generation, and it's not shipped with the final software.
   - vulnerability: GHSA-5x8w-8jj5-q52h
@@ -28,6 +31,7 @@ ignore:
   - vulnerability: CVE-2026-96639
   - vulnerability: CVE-2026-112397
   - vulnerability: CVE-2026-112392
+  - vulnerability: CVE-2026-112902
 
   # Brotli (Node2Shell)
   # =====================

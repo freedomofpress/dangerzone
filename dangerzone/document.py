@@ -115,6 +115,21 @@ class Document:
         if not os.access(self.default_archive_dir.parent, os.W_OK):
             raise errors.UnwriteableArchiveDirException()
 
+    def validate_output_not_archive_path(self, output_filename: str) -> None:
+        """Checks that the safe PDF will not overwrite the archived original"""
+        archive_path = self.default_archive_dir / Path(self.input_filename).name
+        output_path = Path(os.path.realpath(output_filename))
+        if output_path == Path(os.path.realpath(archive_path)):
+            raise errors.OutputIsArchivePathException()
+        # The paths may still point to the same file, e.g., in case-insensitive
+        # filesystems.
+        try:
+            same_dir = os.path.samefile(output_path.parent, archive_path.parent)
+        except OSError:
+            return
+        if same_dir and output_path.name.casefold() == archive_path.name.casefold():
+            raise errors.OutputIsArchivePathException()
+
     @property
     def input_filename(self) -> str:
         if self._input_filename is None:
@@ -140,6 +155,8 @@ class Document:
     def output_filename(self, filename: str) -> None:
         filename = self.normalize_filename(filename)
         self.validate_output_filename(filename)
+        if self.archive_after_conversion:
+            self.validate_output_not_archive_path(filename)
         self._output_filename = filename
 
     @property
@@ -180,6 +197,7 @@ class Document:
     def archive_after_conversion(self, enabled: bool) -> None:
         if enabled:
             self.validate_default_archive_dir()
+            self.validate_output_not_archive_path(self.output_filename)
             self._archive = True
         else:
             self._archive = False
@@ -242,7 +260,10 @@ class Document:
         if not os.access(new_path, os.W_OK):
             raise errors.UnwriteableOutputDirException()
 
-        self._output_filename = os.path.join(new_path, old_filename)
+        new_filename = os.path.join(new_path, old_filename)
+        if self.archive_after_conversion:
+            self.validate_output_not_archive_path(new_filename)
+        self._output_filename = new_filename
 
     def is_unconverted(self) -> bool:
         return self.state is Document.STATE_UNCONVERTED

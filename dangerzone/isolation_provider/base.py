@@ -152,8 +152,6 @@ class IsolationProvider(ABC):
             with self.doc_to_pixels_proc(document) as conversion_proc:
                 self.convert_with_proc(document, ocr_lang, conversion_proc)
             document.mark_as_safe()
-            if document.archive_after_conversion:
-                document.archive()
         except errors.ConversionException as e:
             self.print_progress(document, True, str(e), 0)
             document.mark_as_failed()
@@ -321,8 +319,15 @@ class IsolationProvider(ABC):
         # Ensure nothing else is read after all bitmaps are obtained
         p.stdout.close()
 
+        safe_pdf_data = safe_doc.tobytes()
+
+        # Archive the original document before writing the safe PDF, since the
+        # latter may be written to the same path as the former.
+        if document.archive_after_conversion:
+            document.archive()
+
         # Write the safe PDF to the document's destination.
-        document.write(safe_doc.tobytes())
+        document.write(safe_pdf_data)
 
         # TODO handle leftover code input
         text = "Successfully converted document"

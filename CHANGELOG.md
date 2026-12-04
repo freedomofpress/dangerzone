@@ -11,6 +11,13 @@ since 0.4.1, and this project adheres to [Semantic Versioning](https://semver.or
 
 - Drop support for Ubuntu Questing (25.10) as it reached end of life
 
+### Fixed
+
+- Preserve the original document when archiving it and writing the safe PDF to
+  the same path, and refuse to write the safe PDF where the original will be
+  archived
+  ([#1627](https://github.com/freedomofpress/dangerzone/issues/1627))
+
 ### Development changes
 
 - Mention the Python runtime and dependencies that Dangerzone bundles in

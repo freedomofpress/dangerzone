@@ -352,6 +352,44 @@ class TestCliConversion(TestCliBasic):
         assert os.path.exists(archived_doc_path)
         assert os.path.exists(safe_doc_path)
 
+    def test_archive_output_same_as_input(
+        self, tmp_path: Path, sample_pdf: str
+    ) -> None:
+        """Archive the original, not the safe PDF, if they share a path (#777)."""
+        doc_path = str(tmp_path / "doc.pdf")
+        archived_doc_path = str(tmp_path / ARCHIVE_SUBDIR / "doc.pdf")
+        shutil.copyfile(sample_pdf, doc_path)
+        with open(sample_pdf, "rb") as f:
+            original_data = f.read()
+
+        result = self.run_cli(["--archive", "--output-filename", doc_path, doc_path])
+        result.assert_success()
+
+        # The original document has been moved to unsafe/doc.pdf, intact...
+        with open(archived_doc_path, "rb") as f:
+            assert f.read() == original_data
+        # ... and the safe PDF has taken its place.
+        with open(doc_path, "rb") as f:
+            assert f.read() != original_data
+
+    def test_archive_output_is_archive_path(
+        self, tmp_path: Path, sample_pdf: str
+    ) -> None:
+        """Do not write the safe PDF where the original will be archived."""
+        doc_path = str(tmp_path / "doc.pdf")
+        archived_doc_path = str(tmp_path / ARCHIVE_SUBDIR / "doc.pdf")
+        os.mkdir(tmp_path / ARCHIVE_SUBDIR)
+        shutil.copyfile(sample_pdf, doc_path)
+
+        result = self.run_cli(
+            ["--archive", "--output-filename", archived_doc_path, doc_path]
+        )
+        result.assert_failure()
+
+        # The original document has not been touched.
+        assert os.path.exists(doc_path)
+        assert not os.path.exists(archived_doc_path)
+
     def test_dummy_conversion(self, tmp_path: Path, sample_pdf: str) -> None:
         self.run_cli([sample_pdf, "--unsafe-dummy-conversion"])
 

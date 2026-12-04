@@ -24,6 +24,13 @@ Have a look at [our security advisory](https://docs.dangerzone.rocks/latest/advi
 
 - Drop support for Ubuntu Questing (25.10) as it reached end of life
 
+### Fixed
+
+- Preserve the original document when archiving it and writing the safe PDF to
+  the same path, and refuse to write the safe PDF in the directory where unsafe
+  documents are archived
+  ([#1627](https://github.com/freedomofpress/dangerzone/issues/1627))
+
 ### Development changes
 
 - Restrict Pyside6 to <6.12.0

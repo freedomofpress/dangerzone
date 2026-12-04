@@ -145,6 +145,22 @@ class Document:
         except (IsADirectoryError, PermissionError):
             path.rmdir()
 
+    def validate_output_not_in_archive_dir(self, output_filename: str) -> None:
+        """Checks that the safe PDF will not be written in the archive dir
+
+        The archive dir holds unsafe documents, so the safe PDF should not be
+        mixed with them, nor overwrite the archived original.
+        """
+        try:
+            same_dir = os.path.samefile(
+                Path(output_filename).parent, self.default_archive_dir
+            )
+        except OSError:
+            # The archive dir does not exist yet, so the output dir cannot be it.
+            return
+        if same_dir:
+            raise errors.OutputInArchiveDirException()
+
     @property
     def input_filename(self) -> str:
         if self._input_filename is None:
@@ -180,6 +196,8 @@ class Document:
     def output_filename(self, filename: str) -> None:
         filename = self.normalize_filename(filename)
         self.validate_output_filename(filename)
+        if self.archive_after_conversion:
+            self.validate_output_not_in_archive_dir(filename)
         self._output_filename = self.sanitize_basename(filename)
 
     @property
@@ -224,6 +242,8 @@ class Document:
     def archive_after_conversion(self, enabled: bool) -> None:
         if enabled:
             self.validate_default_archive_dir()
+            if not self.writes_to_stdout:
+                self.validate_output_not_in_archive_dir(self.output_filename)
             self._archive = True
         else:
             self._archive = False
@@ -296,7 +316,10 @@ class Document:
         if not os.access(new_path, os.W_OK):
             raise errors.UnwriteableOutputDirException()
 
-        self._output_filename = os.path.join(new_path, old_filename)
+        new_filename = os.path.join(new_path, old_filename)
+        if self.archive_after_conversion:
+            self.validate_output_not_in_archive_dir(new_filename)
+        self._output_filename = new_filename
 
     def is_unconverted(self) -> bool:
         return self.state is Document.STATE_UNCONVERTED

@@ -118,6 +118,48 @@ def test_archive(mocker: MagicMock, tmp_path: Path) -> None:
             assert f.read() == test_string
 
 
+def test_archive_output_in_archive_dir(tmp_path: Path) -> None:
+    doc_path = tmp_path / "doc.pdf"
+    doc_path.touch()
+    (tmp_path / ARCHIVE_SUBDIR).mkdir()
+    archived_doc_path = str(tmp_path / ARCHIVE_SUBDIR / "doc.pdf")
+
+    # Setting the output filename first, and then enabling archiving.
+    with pytest.raises(errors.OutputInArchiveDirException):
+        Document(str(doc_path), archived_doc_path, archive=True)
+
+    # Any filename in the archive directory is rejected, not just the one that
+    # clashes with the archived original.
+    with pytest.raises(errors.OutputInArchiveDirException):
+        Document(
+            str(doc_path), str(tmp_path / ARCHIVE_SUBDIR / "other.pdf"), archive=True
+        )
+
+    # Enabling archiving first, and then setting the output filename.
+    d = Document(str(doc_path), archive=True)
+    with pytest.raises(errors.OutputInArchiveDirException):
+        d.output_filename = archived_doc_path
+
+    # A rejected output filename does not replace the previous one.
+    assert d.output_filename == str(tmp_path / f"doc{SAFE_EXTENSION}")
+
+    # Same for an output directory that is the archive directory.
+    with pytest.raises(errors.OutputInArchiveDirException):
+        Document(str(doc_path), str(doc_path), archive=True).set_output_dir(
+            str(tmp_path / ARCHIVE_SUBDIR)
+        )
+
+    # Same for a path that reaches the archive directory through a symlink.
+    if platform.system() != "Windows":
+        (tmp_path / "alias").symlink_to(tmp_path / ARCHIVE_SUBDIR)
+        with pytest.raises(errors.OutputInArchiveDirException):
+            Document(str(doc_path), str(tmp_path / "alias" / "doc.pdf"), archive=True)
+
+    # Other output filenames, including the input one, are fine.
+    Document(str(doc_path), str(doc_path), archive=True)
+    Document(str(doc_path), str(tmp_path / "doc-safe.pdf"), archive=True)
+
+
 def test_set_output_dir(sample_pdf: str, tmp_path: Path) -> None:
     d = Document(sample_pdf)
     d.set_output_dir(str(tmp_path))

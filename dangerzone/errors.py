@@ -105,6 +105,16 @@ class UnwriteableArchiveDirException(DocumentFilenameException):
         )
 
 
+class OutputInArchiveDirException(DocumentFilenameException):
+    """Exception for when the safe PDF would be written in the archive directory."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Safe PDF cannot be saved in the directory where unsafe documents are"
+            " archived"
+        )
+
+
 class SuffixNotApplicableException(DocumentFilenameException):
     """Exception for when the suffix cannot be applied to the output filename."""
 

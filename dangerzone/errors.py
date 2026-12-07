@@ -86,6 +86,16 @@ class OutputDirIsNotDirException(DocumentFilenameException):
         super().__init__("Specified output directory is actually not a directory")
 
 
+class ParentDirContainsControlChars(DocumentFilenameException):
+    """Exception for when the parent directory contains control characters."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "One or more parent directories of the file contain control characters."
+            " Refusing to continue."
+        )
+
+
 class UnwriteableArchiveDirException(DocumentFilenameException):
     """Exception for when the archive directory cannot be created."""
 

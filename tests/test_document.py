@@ -144,8 +144,8 @@ def test_set_output_dir_is_file(sample_pdf: str, tmp_path: Path) -> None:
 
 def test_output_filename_sanitization(tmp_path: Path) -> None:
     """Test how the output filename handles sanitization."""
-    # Create a file whose name and parent's name contain control characters.
-    input_dir = tmp_path / "dir\u200b"  # U+200B ZERO WIDTH SPACE
+    # Create a file whose name contains control characters.
+    input_dir = tmp_path / "dir"  # U+200B ZERO WIDTH SPACE
     input_dir.mkdir()
     input_path = input_dir / "doc\u200b.pdf"
     input_path.touch()
@@ -156,9 +156,7 @@ def test_output_filename_sanitization(tmp_path: Path) -> None:
     # For the raw output filename, only the name of the file is sanitized.
     assert d.output_filename == str(input_dir / "doc\ufffd-safe.pdf")
     # For the sanitized output filename, the parents are sanitized as well.
-    assert d.sanitized_output_filename == str(
-        tmp_path / "dir\ufffd" / "doc\ufffd-safe.pdf"
-    )
+    assert d.sanitized_output_filename == str(tmp_path / "dir" / "doc\ufffd-safe.pdf")
     assert d.output_filename.endswith(SAFE_EXTENSION)
 
     # Test 2: Check how the custom filenames set by the user work.
@@ -169,9 +167,28 @@ def test_output_filename_sanitization(tmp_path: Path) -> None:
     assert d.output_filename == str(input_dir / "doc\ufffd-custom.pdf")
     # ... but we should still sanitize it when printing, just to be on the safe
     # side.
-    assert d.sanitized_output_filename == str(
-        tmp_path / "dir\ufffd" / "doc\ufffd-custom.pdf"
-    )
+    assert d.sanitized_output_filename == str(tmp_path / "dir" / "doc\ufffd-custom.pdf")
+
+    # Test 3: Check that control characters in the parent directories are
+    # rejected.
+
+    # Create a file whose name and parent's name contain control characters.
+    input_dir = tmp_path / "dir\u200b"  # U+200B ZERO WIDTH SPACE
+    input_dir.mkdir()
+    input_path = input_dir / "doc\u200b.pdf"
+    input_path.touch()
+
+    # Should raise an exception due to control chars in the parent of the
+    # default output dir.
+    d = Document(str(input_path))
+    with pytest.raises(errors.ParentDirContainsControlChars):
+        d.output_filename  # noqa: B018
+
+    # Should raise an exception due to control chars in the parent of the
+    # user-specified output dir.
+    d.output_filename = str(input_dir / "still_bad.pdf")
+    with pytest.raises(errors.ParentDirContainsControlChars):
+        d.output_filename  # noqa: B018
 
 
 def test_set_output_filename_suffix(sample_pdf: str) -> None:

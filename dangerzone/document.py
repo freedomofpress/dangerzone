@@ -162,9 +162,19 @@ class Document:
     def output_filename(self) -> str:
         if self._output_filename is None:
             if self._input_filename is not None:
-                return self.default_output_filename
-            raise errors.NotSetOutputFilenameException()
-        return self._output_filename
+                output_filename = self.default_output_filename
+            else:
+                raise errors.NotSetOutputFilenameException()
+        else:
+            output_filename = self._output_filename
+
+        # Make sure the parent directory does not contain control characters, since
+        # those can lead to confusion.
+        parent = str(Path(output_filename).parent)
+        if util.replace_control_chars(parent) != parent:
+            raise errors.ParentDirContainsControlChars
+
+        return output_filename
 
     @output_filename.setter
     def output_filename(self, filename: str) -> None:

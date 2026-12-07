@@ -20,6 +20,7 @@ from dangerzone.updater.signatures import (
     get_remote_digest_and_logindex,
     get_remote_signatures,
     load_and_verify_signatures,
+    load_unambiguous_json,
     store_signatures,
     upgrade_container_image,
     verify_signature,
@@ -339,3 +340,18 @@ def test_get_blob_from_archive_tampered(tmp_path: Path) -> None:
         pytest.raises(errors.InvalidImageArchive),
     ):
         get_blob_from_archive("sha256:" + digest, archive)
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        '{"manifests": [1], "Manifests": [2]}',
+        '{"Manifests": [2], "manifests": [1]}',
+        # Go folds U+017F (LATIN SMALL LETTER LONG S) to "s".
+        '{"manifests": [1], "manifest\\u017f": [2]}',
+        '{"manifests": [{"digest": "a", "Digest": "b"}]}',
+    ],
+)
+def test_load_unambiguous_json(document: str) -> None:
+    with pytest.raises(errors.InvalidImageArchive):
+        load_unambiguous_json(document)

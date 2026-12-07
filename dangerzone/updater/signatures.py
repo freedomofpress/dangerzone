@@ -280,6 +280,37 @@ def get_member_from_archive(archive: tarfile.TarFile, name: str) -> bytes:
         return f.read()
 
 
+def reject_unambiguous_keys(obj: dict | list) -> None:
+    """Ensure that no JSON object has keys that differ only in case.
+
+    We must read the unsigned parts of an archive (e.g., `index.json`) exactly like
+    the container runtime will. Go's JSON decoder matches object keys
+    case-insensitively and lets the last match win, so `{"manifests": [...],
+    "Manifests": [...]}` means one thing to us and another to Podman.
+
+    NOTE: We use `str.casefold()` instead of `str.lower()`, because Go also folds
+    some non-ASCII characters to ASCII ones, e.g., U+017F (ſ) to "s". See also
+    CVE-2026-27896.
+    """
+    if isinstance(obj, dict):
+        folded_keys = {key.casefold() for key in obj}
+        if len(folded_keys) != len(obj.keys()):
+            raise errors.InvalidImageArchive(
+                "Found ambiguous JSON keys in image manifest"
+            )
+        for value in obj.values():
+            reject_unambiguous_keys(value)
+    elif isinstance(obj, list):
+        for value in obj:
+            reject_unambiguous_keys(value)
+
+
+def load_unambiguous_json(content: str | bytes) -> dict:
+    obj = json.loads(content)
+    reject_unambiguous_keys(obj)
+    return obj
+
+
 ALLOWED_ARCHIVE_DIRS = {".", "./blobs", "./blobs/sha256"}
 ALLOWED_ARCHIVE_FILES = {f"./{DANGERZONE_MANIFEST}", "./index.json", "./oci-layout"}
 ARCHIVE_BLOB_RE = re.compile(r"^\./blobs/sha256/[0-9a-f]{64}$")
@@ -349,8 +380,8 @@ def upgrade_container_image_airgapped(
         # wouldn't mean anything.
         manifest = get_member_from_archive(archive, DANGERZONE_MANIFEST)
         index = get_member_from_archive(archive, "index.json")
-        dz_manifest = json.loads(manifest)
-        index_manifest = json.loads(index)
+        dz_manifest = load_unambiguous_json(manifest)
+        index_manifest = load_unambiguous_json(index)
 
         expected_manifest = _get_images_only_manifest(dz_manifest)
         if expected_manifest != index_manifest:

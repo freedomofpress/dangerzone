@@ -185,6 +185,10 @@ class Document:
         return util.replace_control_chars(self.output_filename)
 
     @property
+    def sanitized_archive_dir(self) -> str:
+        return util.replace_control_chars(str(self.default_archive_dir))
+
+    @property
     def suffix(self) -> str:
         return self._suffix
 
@@ -218,7 +222,9 @@ class Document:
         log.debug(f"Archiving doc {self.id} to {new_file_path}")
         if self._is_dir_link(archive_dir):
             # If we find a symlink, replace it with a real directory instead.
-            log.warning(f"Replacing symbolic link {archive_dir} with a directory")
+            log.warning(
+                f"Replacing symbolic link '{self.sanitized_archive_dir}' with a directory"
+            )
             self._remove_link(archive_dir)
         Path.mkdir(archive_dir, exist_ok=True)
         # On Windows, moving the file will fail if it already exists.

@@ -18,7 +18,7 @@ since 0.4.1, and this project adheres to [Semantic Versioning](https://semver.or
 - Slightly and randomly alter untrusted pixels before reconstructing the PDF
 - Reject parent dirs containing control characters
 
-Have a look at [our security advisory](https://docs.dangerzone.rocks/latest/advisories/2023-12-09/) for details.
+Have a look at [our security advisory](https://docs.dangerzone.rocks/latest/advisories/2026-12-09/) for details.
 
 ### Support
 

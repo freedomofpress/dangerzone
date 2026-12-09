@@ -1,0 +1,57 @@
+/* Mermaid diagrams: neutral node colors instead of the theme's red accent. */
+:root > * {
+  --md-mermaid-node-bg-color: var(--md-code-bg-color);
+  --md-mermaid-node-fg-color: var(--md-default-fg-color--light);
+  --md-mermaid-edge-color: var(--md-default-fg-color--light);
+  --md-mermaid-label-bg-color: var(--md-default-bg-color);
+  --md-mermaid-label-fg-color: var(--md-default-fg-color);
+}
+
+/* Mermaid diagrams are rendered at build time with the hardcoded colors of a
+ * light theme (see dev_scripts/docs_mermaid.py), e.g., black edges that vanish
+ * on the background of the dark scheme. Recolor them with the colors above, so
+ * that they follow the color scheme; `!important` is needed to win over the
+ * styles embedded in the SVG. */
+.mermaid-diagram .node > :is(rect, path, polygon, circle, ellipse) {
+  fill: var(--md-mermaid-node-bg-color) !important;
+  stroke: var(--md-mermaid-node-fg-color) !important;
+}
+.mermaid-diagram text {
+  fill: var(--md-mermaid-label-fg-color) !important;
+}
+.mermaid-diagram .edgePaths path {
+  stroke: var(--md-mermaid-edge-color) !important;
+}
+.mermaid-diagram .arrowMarkerPath {
+  fill: var(--md-mermaid-edge-color) !important;
+  stroke: var(--md-mermaid-edge-color) !important;
+}
+/* Linked nodes are underlined, and SVG paints the underline with the fill of
+ * the link. */
+.mermaid-diagram a {
+  fill: var(--md-mermaid-label-fg-color);
+}
+/* The background of edge labels has no class. */
+.mermaid-diagram rect[fill="hsl(-120, 0%, 80%)"] {
+  fill: var(--md-mermaid-label-bg-color) !important;
+}
+
+/* Linked nodes: show that they are clickable. */
+.mermaid a:hover .nodeLabel,
+.mermaid a:hover .label {
+  text-decoration: underline;
+}
+
+/* Clickable task lists (release checklists). */
+.md-typeset .task-list-item input[type="checkbox"]:not(:disabled) {
+  cursor: pointer;
+}
+
+/* OS-specific tabs: frame them, so that it's clear that their content only
+ * applies to the selected OS. */
+.md-typeset .os-specific {
+  border: 0.05rem solid var(--md-default-fg-color--lightest);
+  border-radius: 0.2rem;
+  padding: 0 0.8rem;
+  margin: 1em 0;
+}

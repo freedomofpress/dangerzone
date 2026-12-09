@@ -5,7 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 since 0.4.1, and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/freedomofpress/dangerzone/compare/v0.11.0...HEAD)
+## [Unreleased](https://github.com/freedomofpress/dangerzone/compare/v0.11.2...HEAD)
+## [0.11.2](https://github.com/freedomofpress/dangerzone/compare/v0.11.1...v0.11.2)
+
+### Security fixes
+
+- Escape attacker-controlled filenames in tooltips
+- Reject image manifest digests which do not match the content
+- Reject image manifests with ambiguous keys (case folding)
+- Refuse to move original files to a symlink directory
+- Sanitize the archive dir when printing it to the terminal (CLI only)
+- Slightly and randomly alter untrusted pixels before reconstructing the PDF
+- Reject parent dirs containing control characters
+
+Have a look at [our security advisory](https://docs.dangerzone.rocks/latest/advisories/2023-12-09/) for details.
 
 ### Support
 
@@ -13,6 +26,8 @@ since 0.4.1, and this project adheres to [Semantic Versioning](https://semver.or
 
 ### Development changes
 
+- Restrict Pyside6 to <6.12.0
+- Remove Pyside6-Addons
 - Mention the Python runtime and dependencies that Dangerzone bundles in
   `THIRD_PARTY_NOTICE.md`, list the ones with restrictive licenses, and
   explain the licensing of the sandbox container image

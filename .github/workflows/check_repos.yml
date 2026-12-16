@@ -33,8 +33,6 @@ jobs:
           - distro: debian
             version: "bookworm-slim"  # bookworm / 12
           - distro: fedora
-            version: 43
-          - distro: fedora
             version: 44
           - distro: fedora
             version: 45
@@ -65,7 +63,7 @@ jobs:
     strategy:
       matrix:
         repo: ["qa", "prod"]
-        version: [43, 44, 45]
+        version: [44, 45]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

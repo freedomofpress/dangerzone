@@ -181,26 +181,26 @@ Pick your platform to set up a development environment:
     | ------------ | -------- | ------------------------------------------------------ |
     | dz           | app qube | Dangerzone development                                 |
     | dz-dvm       | app qube | offline disposable template for performing conversions |
-    | fedora-43-dz | template | template for the other two qubes                       |
+    | fedora-45-dz | template | template for the other two qubes                       |
 
     #### In `dom0`:
 
     The following instructions require typing commands in a terminal in dom0.
 
-    1. Create a new Fedora **template** (`fedora-43-dz`) for Dangerzone development:
+    1. Create a new Fedora **template** (`fedora-45-dz`) for Dangerzone development:
 
         ```
-        qvm-clone fedora-43 fedora-43-dz
+        qvm-clone fedora-45 fedora-45-dz
         ```
 
-        > 💡 Alternatively, you can use your base Fedora 43 template in the
+        > 💡 Alternatively, you can use your base Fedora 45 template in the
         > following instructions. In that case, skip this step and replace
-        > `fedora-43-dz` with `fedora-43` in the steps below.
+        > `fedora-45-dz` with `fedora-45` in the steps below.
 
-    2. Create an offline disposable template (app qube) called `dz-dvm`, based on the `fedora-43-dz` template. This will be the qube where the documents will be sanitized:
+    2. Create an offline disposable template (app qube) called `dz-dvm`, based on the `fedora-45-dz` template. This will be the qube where the documents will be sanitized:
 
         ```
-        qvm-create --class AppVM --label red --template fedora-43-dz \
+        qvm-create --class AppVM --label red --template fedora-45-dz \
             --prop netvm="" --prop template_for_dispvms=True \
             --prop default_dispvm='' dz-dvm
         ```
@@ -208,7 +208,7 @@ Pick your platform to set up a development environment:
     3. Create an **app** qube (`dz`) that will be used for Dangerzone development and initiating the sanitization process:
 
         ```
-        qvm-create --class AppVM --label red --template fedora-43-dz dz
+        qvm-create --class AppVM --label red --template fedora-45-dz dz
         qvm-volume resize dz:private $(numfmt --from=auto 20Gi)
         ```
 
@@ -241,13 +241,13 @@ Pick your platform to set up a development environment:
         ./install/linux/build-rpm.py --qubes
         ```
 
-    3. Copy the produced `.rpm` files into `fedora-43-dz`:
+    3. Copy the produced `.rpm` files into `fedora-45-dz`:
 
         ```sh
         qvm-copy ./dist/*.rpm
         ```
 
-    #### In the `fedora-43-dz` template
+    #### In the `fedora-45-dz` template
 
     1. Install the `.rpm` packages you just copied, in order to get the Dangerzone dependencies:
 
@@ -255,7 +255,7 @@ Pick your platform to set up a development environment:
         sudo dnf install ~/QubesIncoming/dz/*.rpm
         ```
 
-    2. Shutdown the `fedora-43-dz` template.
+    2. Shutdown the `fedora-45-dz` template.
 
     ### Developing Dangerzone
 
@@ -291,7 +291,7 @@ Pick your platform to set up a development environment:
 
         From there on, you can make changes in the `dangerzone-image` repo, and they will be mirrored to the disposable qube through the `dz.ConvertDev` RPC call.
 
-        The only reason to build a new Qubes RPM and install it in the `fedora-43-dz` template for development is if:
+        The only reason to build a new Qubes RPM and install it in the `fedora-45-dz` template for development is if:
 
         1. The project requires new server-side components.
         2. The code for `qubes/dz.ConvertDev` needs to be updated.

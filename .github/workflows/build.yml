@@ -48,8 +48,6 @@ jobs:
           - distro: debian
             version: forky
           - distro: fedora
-            version: "43"
-          - distro: fedora
             version: "44"
           - distro: fedora
             version: "45"

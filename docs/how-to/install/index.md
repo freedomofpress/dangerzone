@@ -111,7 +111,6 @@ Pick your operating system to see how to install Dangerzone:
     
         - Fedora 45
         - Fedora 44
-        - Fedora 43
 
         *We support Fedora releases that are still within their servicing timeline (we follow upstream support).*
 
@@ -180,7 +179,7 @@ Pick your operating system to see how to install Dangerzone:
 
     !!! important "You might want to use a different template"
 
-        This section will install Dangerzone in your **default template** (`fedora-43` as of writing this). If you want to install it in a different one, make sure to replace `fedora-43` with the template of your choice.
+        This section will install Dangerzone in your **default template** (`fedora-45` as of writing this). If you want to install it in a different one, make sure to replace `fedora-45` with the template of your choice.
 
     The following steps must be completed once. Make sure you run them in the specified qubes.
 
@@ -195,7 +194,7 @@ Pick your operating system to see how to install Dangerzone:
     Create a **disposable**, offline app qube (`dz-dvm`), based on your default template. This will be the qube where the documents will be sanitized:
 
     ```sh
-    qvm-create --class AppVM --label red --template fedora-43 \
+    qvm-create --class AppVM --label red --template fedora-45 \
         --prop netvm="" --prop template_for_dispvms=True \
         --prop default_dispvm='' dz-dvm
     ```
@@ -206,7 +205,7 @@ Pick your operating system to see how to install Dangerzone:
     dz.Convert         *       @anyvm       @dispvm:dz-dvm  allow
     ```
 
-    #### In the `fedora-43` template
+    #### In the `fedora-45` template
 
     Install Dangerzone:
 

@@ -1,7 +1,12 @@
+> [!NOTE]
+> We are kickstarting our Christmas-themed bug bounty / CTF challenge for a
+> second year. Craft a _naughty_ letter that breaks Dangerzone’s sandbox, capture
+> one (or more) of three flags we’ve planted, and earn up to $4,500:
+> [https://github.com/freedomofpress/santa-pwn-dangerzone/](https://github.com/freedomofpress/santa-pwn-dangerzone/)
+
 # Dangerzone
 
 Take potentially dangerous PDFs, office documents, or images and convert them to a safe PDF.
-
 
 | ![Settings](./assets/screenshot1.png) | ![Converting](./assets/screenshot2.png)
 |--|--|

@@ -27,6 +27,6 @@ jobs:
     steps:
       # Pin the GitHub action to a specific commit that we have audited and know
       # how it works.
-      - uses: tarides/changelog-check-action@8f47e0becbfa549e4c82a3f562aa6f90d2c2ee8c
+      - uses: tarides/changelog-check-action@3a9f4922fcc11321bc08b8643b5d1f89698dfa6e
         with:
           changelog: CHANGELOG.md

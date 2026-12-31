@@ -120,17 +120,21 @@ def get_manifest(image_str: str) -> requests.Response:
     return response
 
 
-def get_digest_for_arch(image_str: str, architecture: str) -> str:
+def get_digest_for_arch(
+    image_str: str, architecture: str, manifest: dict | None = None
+) -> str:
     """Return the digest of the matching architecture, for the specified image, without the sha256: prefix"""
-    manifest = get_manifest(image_str).json()
+    if manifest is None:
+        manifest = get_manifest(image_str).json()
 
     if manifest.get("mediaType") not in (IMAGE_LIST_MEDIA_TYPE, IMAGE_INDEX_MEDIA_TYPE):
         raise errors.InvalidMultiArchImage()
 
     arch_manifests = [
-        m["digest"].replace("sha256:", "")
-        for m in manifest.get("manifests")
-        if m["platform"]["architecture"] == architecture
+        m["digest"].removeprefix("sha256:")
+        for m in manifest.get("manifests") or []
+        if (m.get("platform") or {}).get("architecture") == architecture
+        and m.get("digest")
     ]
     # There should be only one anyway, so let's return the first if there is one
     if not arch_manifests:

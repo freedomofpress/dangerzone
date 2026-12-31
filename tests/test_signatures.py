@@ -1,17 +1,23 @@
 import io
 import json
 import tarfile
+from base64 import b64encode
 from collections.abc import Callable
 from hashlib import sha256
 from operator import attrgetter
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
 import pytest
+import requests
+from click.testing import CliRunner
 from pytest_subprocess import FakeProcess
 
-from dangerzone.updater import errors
+from dangerzone import container_utils
+from dangerzone.updater import cli as updater_cli
+from dangerzone.updater import cosign, errors, registry, signatures
 from dangerzone.updater.cosign import _COSIGN_BINARY
 from dangerzone.updater.signatures import (
     Signature,
@@ -140,6 +146,10 @@ def test_upgrade_container_lower_log_index(mocker: Any) -> None:
 
     # Mock to avoid losing time on test failures
     mocker.patch("dangerzone.container_utils.container_pull")
+    mocker.patch(
+        "dangerzone.updater.registry.get_manifest",
+        side_effect=requests.ConnectionError("offline"),
+    )
     # The log index of the incoming signatures is 168652066
     mocker.patch(
         "dangerzone.updater.signatures.get_last_log_index",
@@ -355,3 +365,102 @@ def test_get_blob_from_archive_tampered(tmp_path: Path) -> None:
 def test_load_unambiguous_json(document: str) -> None:
     with pytest.raises(errors.InvalidImageArchive):
         load_unambiguous_json(document)
+
+
+@pytest.fixture
+def multiarch_env(
+    mocker: Any, tmp_path: Path, valid_signature: dict[str, Any]
+) -> SimpleNamespace:
+    arch_digest = "a" * 64
+    manifest = {
+        "mediaType": registry.IMAGE_INDEX_MEDIA_TYPE,
+        "manifests": [
+            {"digest": f"sha256:{arch_digest}", "platform": {"architecture": "amd64"}}
+        ],
+    }
+    manifest_bytes = json.dumps(manifest).encode()
+    multi_digest = sha256(manifest_bytes).hexdigest()
+
+    def _sig(digest: str, log_index: int) -> dict[str, Any]:
+        payload = json.dumps(
+            {"critical": {"image": {"docker-manifest-digest": f"sha256:{digest}"}}}
+        )
+        bp = {**valid_signature["Bundle"]["Payload"], "logIndex": log_index}
+        return {
+            **valid_signature,
+            "Payload": b64encode(payload.encode()).decode(),
+            "Bundle": {**valid_signature["Bundle"], "Payload": bp},
+        }
+
+    last_index = tmp_path / "last_log_index"
+    last_index.write_text("200")
+    sigs = {
+        multi_digest: [_sig(multi_digest, 100)],
+        arch_digest: [_sig(arch_digest, 200)],
+    }
+    manifest_resp = mocker.Mock(content=manifest_bytes)
+    mocker.patch.object(signatures, "SIGNATURES_PATH", tmp_path)
+    mocker.patch.object(signatures, "LAST_LOG_INDEX", last_index)
+    mocker.patch.object(signatures, "get_architecture", return_value="amd64")
+    verify = mocker.patch.object(cosign, "verify_blob")
+    list_digests = mocker.patch.object(container_utils, "list_image_digests")
+    pull = mocker.patch.object(container_utils, "container_pull")
+    mocker.patch.object(registry, "get_manifest", return_value=manifest_resp)
+    mocker.patch.object(
+        signatures, "get_remote_signatures", side_effect=lambda _, d: sigs[d]
+    )
+    return SimpleNamespace(
+        digest=multi_digest,
+        last_index=last_index,
+        pull=pull,
+        manifest=manifest_resp,
+        verify=verify,
+        list_digests=list_digests,
+    )
+
+
+@pytest.mark.parametrize(
+    ("local_digests", "expected_msg", "expected_pulls"),
+    [
+        pytest.param(["sha256:local"], "is already up to date", 0, id="up-to-date"),
+        pytest.param([], "has been upgraded", 1, id="reinstall-empty-storage"),
+    ],
+)
+def test_cli_upgrade_after_load_archive(
+    mocker: Any,
+    multiarch_env: SimpleNamespace,
+    local_digests: list[str],
+    expected_msg: str,
+    expected_pulls: int,
+) -> None:
+    multiarch_env.list_digests.return_value = local_digests
+    mocker.patch("dangerzone.startup.StartupLogic.run")
+    mocker.patch("dangerzone.shutdown.ShutdownLogic.run")
+
+    result = CliRunner().invoke(updater_cli.run, ["upgrade"])
+
+    assert result.exit_code == 0, result.output
+    assert expected_msg in result.output
+    assert multiarch_env.pull.call_count == expected_pulls
+    assert multiarch_env.last_index.read_text() == "200"
+
+
+def test_upgrade_rejects_downgrade(multiarch_env: SimpleNamespace) -> None:
+    multiarch_env.last_index.write_text("300")
+    with pytest.raises(errors.InvalidLogIndex):
+        upgrade_container_image(multiarch_env.digest, pubkey=TEST_PUBKEY_PATH)
+    multiarch_env.pull.assert_not_called()
+
+
+def test_upgrade_rejects_substituted_manifest(multiarch_env: SimpleNamespace) -> None:
+    multiarch_env.manifest.content += b" "
+    with pytest.raises(errors.InvalidLogIndex):
+        upgrade_container_image(multiarch_env.digest, pubkey=TEST_PUBKEY_PATH)
+    multiarch_env.pull.assert_not_called()
+
+
+def test_upgrade_rejects_invalid_arch_signature(multiarch_env: SimpleNamespace) -> None:
+    multiarch_env.verify.side_effect = [None, errors.SignatureVerificationError("bad")]
+    with pytest.raises(errors.SignatureVerificationError):
+        upgrade_container_image(multiarch_env.digest, pubkey=TEST_PUBKEY_PATH)
+    multiarch_env.pull.assert_not_called()

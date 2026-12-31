@@ -13,8 +13,10 @@ from hashlib import sha256
 from pathlib import Path, PurePath
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 
+import requests
+
 from .. import container_utils as runtime
-from ..util import get_resource_path, replace_control_chars
+from ..util import get_architecture, get_resource_path, replace_control_chars
 from . import cosign, errors, registry
 from .log_index import LAST_KNOWN_LOG_INDEX
 
@@ -177,6 +179,28 @@ def verify_signature(signature: dict, image_digest: str, pubkey: Path) -> None:
         os.remove(payload_file.name)
 
 
+def _get_arch_log_index(image_str: str, remote_digest: str, pubkey: Path) -> int | None:
+    try:
+        manifest_bytes = registry.get_manifest(
+            registry.replace_image_digest(image_str, remote_digest)
+        ).content
+        # Bind manifest bytes to the already-verified multi-arch digest.
+        if sha256(manifest_bytes).hexdigest() != remote_digest:
+            log.warning("Fetched manifest digest does not match %s", remote_digest)
+            return None
+        arch_digest = registry.get_digest_for_arch(
+            image_str, get_architecture(), load_unambiguous_json(manifest_bytes)
+        )
+        validate_digest(arch_digest)
+        arch_signatures = get_remote_signatures(image_str, arch_digest)
+    except (requests.RequestException, ValueError, errors.UpdaterError) as e:
+        log.debug("Could not resolve arch signatures for %s: %s", remote_digest, e)
+        return None
+
+    verify_signatures(arch_signatures, arch_digest, pubkey)
+    return get_log_index_from_signatures(arch_signatures)
+
+
 def check_signatures_and_logindex(
     image_str: str,
     remote_digest: str,
@@ -188,6 +212,12 @@ def check_signatures_and_logindex(
 
     incoming_log_index = get_log_index_from_signatures(signatures)
     last_log_index = get_last_log_index()
+
+    if incoming_log_index < last_log_index:
+        # Archives record the arch manifest's log index, signed after the multi-arch index.
+        arch_log_index = _get_arch_log_index(image_str, remote_digest, pubkey)
+        if arch_log_index is not None:
+            incoming_log_index = max(incoming_log_index, arch_log_index)
 
     if incoming_log_index < last_log_index:
         raise errors.InvalidLogIndex(
@@ -702,7 +732,7 @@ def upgrade_container_image(
     if not signatures:
         signatures = get_remote_signatures(image_str, remote_digest)
 
-    remote_log_index, local_log_index = check_signatures_and_logindex(
+    local_log_index, remote_log_index = check_signatures_and_logindex(
         image_str,
         remote_digest,
         pubkey,
@@ -716,8 +746,9 @@ def upgrade_container_image(
 
     runtime.container_pull(image_str, remote_digest, progress_callback)
 
-    # Now that they are verified, store the signatures
-    store_signatures(signatures, remote_digest, pubkey)
+    # Preserve last_log_index if resolved via the arch-specific manifest.
+    store_signatures(signatures, remote_digest, pubkey, update_logindex=False)
+    write_log_index(remote_log_index)
 
 
 def install_local_container_tar(

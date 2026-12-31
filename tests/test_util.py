@@ -1,8 +1,20 @@
 from pathlib import Path
 
+import pytest
+from pytest_mock import MockerFixture
+
 from dangerzone import util
 
 VERSION_FILE_NAME = "version.txt"
+
+
+@pytest.mark.parametrize(
+    ("machine", "expected"),
+    [("x86_64", "amd64"), ("AMD64", "amd64"), ("arm64", "arm64"), ("aarch64", "arm64")],
+)
+def test_get_architecture(mocker: MockerFixture, machine: str, expected: str) -> None:
+    mocker.patch("platform.machine", return_value=machine)
+    assert util.get_architecture() == expected
 
 
 def test_get_resource_path() -> None:

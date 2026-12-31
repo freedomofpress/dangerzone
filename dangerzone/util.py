@@ -31,7 +31,7 @@ def get_architecture() -> str:
     """Return the currently detected architecture (amd64 or arm64)"""
     machine = platform.machine().lower()
     # Normalize architecture names
-    return {"x86_64": "amd64", "amd64": "amd64", "arm64": "arm64"}.get(machine, machine)
+    return {"x86_64": "amd64", "aarch64": "arm64"}.get(machine, machine)
 
 
 def get_cache_dir() -> Path:

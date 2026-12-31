@@ -262,6 +262,8 @@ class Runner:
                 **skwargs,
             )
         except subprocess.CalledProcessError as e:
+            if known_hosts_err := errors.SSHKnownHostsError.from_process_error(e):
+                raise known_hosts_err from e
             raise errors.CommandError(e) from e
         if capture_output:
             return ret.stdout.decode().rstrip()

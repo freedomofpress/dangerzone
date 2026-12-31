@@ -23,6 +23,7 @@ __all__ = [
     "NotFoundError",
     "PodmanError",
     "PodmanNotInstalled",
+    "SSHKnownHostsError",
     "ServiceTerminated",
     "ServiceTimeout",
     "StreamParseError",
@@ -41,6 +42,7 @@ try:
         PodmanNotInstalled,
         ServiceTerminated,
         ServiceTimeout,
+        SSHKnownHostsError,
         StreamParseError,
     )
 except ImportError:

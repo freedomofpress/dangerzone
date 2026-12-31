@@ -37,6 +37,7 @@ from dangerzone.gui.main_window import (
 from dangerzone.isolation_provider.container import Container
 from dangerzone.isolation_provider.dummy import Dummy
 from dangerzone.isolation_provider.qubes import is_qubes_native_conversion
+from dangerzone.podman.errors import SSHKnownHostsError
 from dangerzone.updater import (
     EmptyReport,
     InstallationStrategy,
@@ -765,6 +766,26 @@ def test_installation_failure_exception(
     assert window.status_bar.message.text() == "Startup failed"
     assert window.log_window.label.text() == "Installing Dangerzone sandbox… failed"
     assert "Error during install" in window.log_window.traceback_widget.toPlainText()
+
+
+def test_startup_known_hosts_error_shown_in_gui(
+    qtbot: QtBot, mocker: MockerFixture, window: MainWindow
+) -> None:
+    mocker.patch(
+        "dangerzone.startup.PodmanMachineManager.start",
+        side_effect=SSHKnownHostsError(45),
+    )
+    for task in window.startup_thread.tasks:
+        should_skip = not isinstance(task, startup.MachineStartTask)
+        mocker.patch.object(task, "should_skip", return_value=should_skip)
+
+    window.startup_thread.start()
+    window.startup_thread.wait()
+    qtbot.waitUntil(lambda: not window.startup_error_widget.isHidden())
+
+    assert window.status_bar.property("style") == "status-error"
+    shown = window.startup_error_widget.traceback_widget.toPlainText()
+    assert "~/.ssh/known_hosts" in shown and "line 45" in shown
 
 
 def test_close_event(

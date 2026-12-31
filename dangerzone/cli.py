@@ -10,6 +10,7 @@ from .isolation_provider.container import Container
 from .isolation_provider.dummy import Dummy
 from .isolation_provider.qubes import Qubes, is_qubes_native_conversion
 from .logic import DangerzoneCore
+from .podman.errors import SSHKnownHostsError
 from .settings import Settings
 from .util import get_version
 
@@ -222,6 +223,8 @@ def run(
                 err=True,
             )
             sys.exit(1)
+        except SSHKnownHostsError as e:
+            raise click.ClickException(str(e)) from e
         print_header("Converting document(s) to safe PDF")
         dangerzone.convert_documents(ocr_lang)
     finally:

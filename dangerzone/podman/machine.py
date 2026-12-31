@@ -102,7 +102,7 @@ class PodmanMachineManager:
 
         logger.info(f"Starting Podman machine: {name}")
         try:
-            self.podman.machine.start(name=name, capture_output=False)
+            self.podman.machine.start(name=name)
             logger.info(f"Podman machine '{name}' started successfully.")
         except CommandError:
             for m in self._get_existing_dangerzone_machines():

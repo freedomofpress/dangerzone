@@ -20,6 +20,7 @@ from dangerzone.cli import display_banner, run
 from dangerzone.document import ARCHIVE_SUBDIR, SAFE_EXTENSION
 from dangerzone.isolation_provider import base
 from dangerzone.isolation_provider.qubes import is_qubes_native_conversion
+from dangerzone.podman.errors import SSHKnownHostsError
 
 from .conftest import for_each_doc
 
@@ -518,3 +519,13 @@ class TestCliIO(TestCli):
             return re.sub(pdf_id, b"", pdf, flags=re.DOTALL)
 
         assert strip_pdf_id(data) == strip_pdf_id(result.stdout_bytes)
+
+
+def test_cli_known_hosts_startup_error(mocker: MockerFixture, sample_pdf: str) -> None:
+    mocker.patch("dangerzone.cli.is_qubes_native_conversion", return_value=False)
+    mocker.patch(
+        "dangerzone.startup.StartupLogic.run", side_effect=SSHKnownHostsError(45)
+    )
+    result = CliRunner().invoke(run, ["--linger", sample_pdf])
+    assert result.exit_code == 1 and isinstance(result.exception, SystemExit)
+    assert "~/.ssh/known_hosts" in result.output and "line 45" in result.output

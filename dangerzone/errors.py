@@ -51,10 +51,14 @@ class IllegalOutputFilenameException(DocumentFilenameException):
 
 
 class UnwriteableOutputDirException(DocumentFilenameException):
-    """Exception for when the output file is not writeable."""
+    """Exception for when the output directory is not writeable."""
 
     def __init__(self) -> None:
-        super().__init__("Safe PDF filename is not writable")
+        super().__init__(
+            "Cannot write the safe PDF to the destination folder. "
+            "The folder may be read-only or lack write permissions. "
+            "Please choose a different save location."
+        )
 
 
 class NotSetInputFilenameException(DocumentFilenameException):

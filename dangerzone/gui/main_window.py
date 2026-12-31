@@ -201,6 +201,11 @@ def get_supported_extensions() -> list[str]:
     return supported_ext
 
 
+def _alert_error(dangerzone: DangerzoneGui, context: str, err: Exception) -> None:
+    log.warning("%s: %s", context, err)
+    Alert(dangerzone, message=str(err), has_cancel=False).launch()
+
+
 class StatusBar(QtWidgets.QStatusBar):
     def __init__(self, dangerzone: DangerzoneGui) -> None:
         super().__init__()
@@ -1053,9 +1058,15 @@ class ConversionWidget(QtWidgets.QWidget):
             # A conversion is in progress: queue the new documents so they
             # join the ongoing run. Settings chosen before the conversion
             # started apply to the newly added documents too.
+            try:
+                for doc in docs:
+                    self.settings_widget.configure_document(doc)
+            except errors.DocumentFilenameException as e:
+                _alert_error(self.dangerzone, "Could not queue selected document", e)
+                return
+
             for doc in docs:
                 self.dangerzone.add_document(doc)
-                self.settings_widget.configure_document(doc)
 
             if len(docs) > 0:
                 self.documents_added.emit(docs)
@@ -1335,6 +1346,13 @@ class SettingsWidget(QtWidgets.QWidget):
         self.save_location_layout.addWidget(self.save_browse_button)
         self.save_location_layout.addStretch()
 
+        self.save_location_invalid = QtWidgets.QLabel(
+            "Destination folder is not writable. Please choose a different save location."
+        )
+        self.save_location_invalid.setProperty("style", "status-error")
+        self.save_location_invalid.setWordWrap(True)
+        self.save_location_invalid.hide()
+
         # 'Save PDF to' group box
         save_group_box_innner_layout = QtWidgets.QVBoxLayout()
         save_group_box = QtWidgets.QGroupBox()
@@ -1349,6 +1367,7 @@ class SettingsWidget(QtWidgets.QWidget):
         )
         save_group_box_innner_layout.addWidget(self.radio_move_untrusted)
         self.radio_save_to = QtWidgets.QRadioButton()
+        self.radio_save_to.toggled.connect(self.update_ui)
         self.save_label.clicked.connect(
             lambda: self.radio_save_to.setChecked(True)
         )  # select the radio button when label is clicked
@@ -1360,6 +1379,7 @@ class SettingsWidget(QtWidgets.QWidget):
         radio_save_to_layout.addLayout(self.save_location_layout)
         radio_save_to_widget.setLayout(radio_save_to_layout)
         save_group_box_innner_layout.addWidget(radio_save_to_widget)
+        save_group_box_innner_layout.addWidget(self.save_location_invalid)
 
         self.save_location_button_group = QtWidgets.QButtonGroup(self)
         self.save_location_button_group.addButton(self.radio_move_untrusted)
@@ -1505,6 +1525,15 @@ class SettingsWidget(QtWidgets.QWidget):
             or self.open_checkbox.checkState() == QtCore.Qt.Checked
         )
 
+    def check_output_dir_is_writable(self) -> bool:
+        if not self.save_checkbox.isChecked() or not self.radio_save_to.isChecked():
+            self.save_location_invalid.hide()
+            return True
+        output_dir = self.dangerzone.output_dir
+        writable = bool(output_dir) and Document.is_dir_writable(output_dir)
+        self.save_location_invalid.setVisible(bool(output_dir) and not writable)
+        return writable
+
     def check_writeable_archive_dir(self, docs: list[Document]) -> None:
         # assumed all documents are in the same directory
         first_doc = docs[0]
@@ -1518,11 +1547,15 @@ class SettingsWidget(QtWidgets.QWidget):
                 + "subdirectory in the same directory as the original files."
             )
             self.radio_save_to.setChecked(True)
+        else:
+            self.radio_move_untrusted.setDisabled(False)
+            self.radio_move_untrusted.setToolTip("")
 
     def update_ui(self) -> None:
         conversion_readiness_conditions = [
             self.check_safe_extension_is_valid(),
             self.check_either_save_or_open(),
+            self.check_output_dir_is_writable(),
         ]
         if all(conversion_readiness_conditions):
             self.start_button.setEnabled(True)
@@ -1533,10 +1566,9 @@ class SettingsWidget(QtWidgets.QWidget):
         self.save_location.setText(os.path.basename(self.dangerzone.output_dir))
         self.update_doc_n_labels()
 
-        self.update_ui()
-
-        # validations
+        # Check archive writability first so radio_save_to is selected before update_ui.
         self.check_writeable_archive_dir(docs)
+        self.update_ui()
 
     def update_doc_n_labels(self) -> None:
         """Updates labels dependent on the number of present documents"""
@@ -1563,11 +1595,18 @@ class SettingsWidget(QtWidgets.QWidget):
         if dialog.exec() == QtWidgets.QFileDialog.Accepted:
             selected_dir = dialog.selectedFiles()[0]
             if selected_dir is not None:
+                try:
+                    Document.validate_output_dir(selected_dir)
+                except errors.DocumentFilenameException as e:
+                    _alert_error(self.dangerzone, "Invalid output directory", e)
+                    return
                 self.dangerzone.output_dir = str(selected_dir)
                 self.save_location.setText(selected_dir)
                 self.dangerzone.settings.set(
                     "output_dir", str(selected_dir), autosave=True
                 )
+                self.radio_save_to.setChecked(True)
+                self.update_ui()
 
     def configure_document(self, document: Document) -> None:
         if self.save_checkbox.isChecked():
@@ -1581,17 +1620,18 @@ class SettingsWidget(QtWidgets.QWidget):
             document.output_filename = tmp
 
     def validate_selected_documents(self) -> bool:
-        for document in self.dangerzone.get_unconverted_documents():
-            try:
+        saving = self.save_checkbox.isChecked()
+        try:
+            for document in self.dangerzone.get_unconverted_documents():
                 Document.validate_input_filename(document.input_filename)
-            except errors.DocumentFilenameException as e:
-                log.warning("Could not validate selected document: %s", e)
-                self.dialog = Alert(
-                    self.dangerzone,
-                    message=str(e),
-                    has_cancel=False,
-                ).launch()
-                return False
+                if saving and self.radio_move_untrusted.isChecked():
+                    document.validate_default_archive_dir()
+            if saving and self.radio_save_to.isChecked():
+                Document.validate_output_dir(self.dangerzone.output_dir)
+        except errors.DocumentFilenameException as e:
+            self.update_ui()
+            _alert_error(self.dangerzone, "Could not validate selected document", e)
+            return False
 
         return True
 

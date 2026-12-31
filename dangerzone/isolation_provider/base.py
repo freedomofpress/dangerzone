@@ -25,6 +25,7 @@ except ImportError:
 from colorama import Fore, Style
 
 from .. import conversion_errors as errors
+from .. import errors as doc_errors
 from ..conversion_errors import DEFAULT_DPI, INT_BYTES
 from ..document import Document
 from ..util import get_tessdata_dir, replace_control_chars
@@ -164,7 +165,7 @@ class IsolationProvider(ABC):
             document.mark_as_safe()
             if document.archive_after_conversion:
                 document.archive()
-        except errors.ConversionException as e:
+        except (errors.ConversionException, doc_errors.DocumentFilenameException) as e:
             self.print_progress(document, True, str(e), 0)
             document.mark_as_failed()
         except Exception as e:

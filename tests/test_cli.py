@@ -206,6 +206,25 @@ class TestCliBasic(TestCli):
         result = self.run_cli([sample_pdf])
         result.assert_failure(exit_code=1)
 
+    @pytest.mark.skipif(platform.system() == "Windows", reason="Unix-specific")
+    def test_readonly_input_dir_fails_early_and_allows_explicit_output(
+        self, readonly_doc: Path, tmp_path: Path
+    ) -> None:
+        self.run_cli([str(readonly_doc)]).assert_failure(
+            exit_code=1, message="Cannot write the safe PDF to the destination folder"
+        )
+        out = tmp_path / "safe.pdf"
+        self.run_cli(
+            ["--unsafe-dummy-conversion", str(readonly_doc), "-o", str(out)]
+        ).assert_success()
+        assert out.exists()
+
+        stdout_res = self.run_cli(
+            ["--unsafe-dummy-conversion", str(readonly_doc), "-o", "-"]
+        )
+        stdout_res.assert_success()
+        assert stdout_res.stdout_bytes.startswith(b"%PDF")
+
 
 class TestCliConversion(TestCliBasic):
     pytestmark = pytest.mark.xdist_group("container")

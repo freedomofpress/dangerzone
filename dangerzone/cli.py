@@ -63,7 +63,10 @@ def _initialize_documents(
         return
 
     for filename in filenames:
-        dangerzone.add_document(Document(filename, output_filename, archive=archive))
+        doc = Document(filename, output_filename, archive=archive)
+        if output_filename is None:
+            Document.validate_output_filename(doc.output_filename)
+        dangerzone.add_document(doc)
 
 
 @click.command()

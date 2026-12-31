@@ -1584,3 +1584,80 @@ def test_unreadable_document_is_rechecked_before_conversion(
         has_cancel=False,
     )
     mock_alert.return_value.launch.assert_called_once()
+
+
+@pytest.mark.skipif(platform.system() == "Windows", reason="Unix-specific")
+def test_readonly_input_dir_warns_and_recovers(
+    conversion_widget: ConversionWidget,
+    mocker: MockerFixture,
+    readonly_doc: pathlib.Path,
+    tmp_path: pathlib.Path,
+) -> None:
+    sw = conversion_widget.settings_widget
+    conversion_widget.documents_selected([Document(str(readonly_doc))])
+    assert not sw.radio_move_untrusted.isEnabled() and sw.radio_save_to.isChecked()
+    assert not sw.save_location_invalid.isHidden() and not sw.start_button.isEnabled()
+
+    assert sw.open_checkbox.isChecked()
+    sw.save_checkbox.click()
+    assert sw.save_location_invalid.isHidden() and sw.start_button.isEnabled()
+    sw.save_checkbox.click()
+    assert not sw.save_location_invalid.isHidden() and not sw.start_button.isEnabled()
+
+    dlg = mocker.patch("dangerzone.gui.main_window.QtWidgets.QFileDialog").return_value
+    dlg.exec.return_value = QtWidgets.QFileDialog.Accepted
+    dlg.selectedFiles.return_value = [str(readonly_doc.parent)]
+    mock_alert = mocker.patch("dangerzone.gui.main_window.Alert")
+
+    sw.save_browse_button.click()
+    mock_alert.assert_called_once_with(
+        conversion_widget.dangerzone,
+        message=str(errors.UnwriteableOutputDirException()),
+        has_cancel=False,
+    )
+    assert conversion_widget.dangerzone.settings.get("output_dir") is None
+
+    dlg.selectedFiles.return_value = [str(tmp_path)]
+    sw.save_browse_button.click()
+    assert sw.save_location_invalid.isHidden() and sw.start_button.isEnabled()
+    assert conversion_widget.dangerzone.output_dir == str(tmp_path)
+
+    writable_doc = tmp_path / "doc2.pdf"
+    writable_doc.touch()
+    conversion_widget.documents_selected([Document(str(writable_doc))])
+    assert sw.radio_move_untrusted.isEnabled()
+
+
+@pytest.mark.skipif(platform.system() == "Windows", reason="Unix-specific")
+def test_output_dir_becoming_readonly_rechecked_before_conversion(
+    conversion_widget: ConversionWidget,
+    qtbot: QtBot,
+    mocker: MockerFixture,
+    tmp_path: pathlib.Path,
+) -> None:
+    work_dir = tmp_path / "work"
+    work_dir.mkdir()
+    doc_path = work_dir / "doc.pdf"
+    doc_path.touch()
+    conversion_widget.documents_selected([Document(str(doc_path))])
+    sw = conversion_widget.settings_widget
+    sw.radio_save_to.setChecked(True)
+    assert sw.start_button.isEnabled()
+
+    mock_alert = mocker.patch("dangerzone.gui.main_window.Alert")
+    os.chmod(work_dir, 0o500)
+    try:
+        with qtbot.assertNotEmitted(sw.start_clicked):
+            sw.start_button.click()
+        assert not conversion_widget.conversion_started
+        assert (
+            not sw.start_button.isEnabled() and not sw.save_location_invalid.isHidden()
+        )
+        mock_alert.assert_called_once_with(
+            conversion_widget.dangerzone,
+            message=str(errors.UnwriteableOutputDirException()),
+            has_cancel=False,
+        )
+        mock_alert.return_value.launch.assert_called_once()
+    finally:
+        os.chmod(work_dir, 0o700)

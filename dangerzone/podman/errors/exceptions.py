@@ -1,5 +1,6 @@
 """Podman API Errors."""
 
+import re
 import subprocess
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
@@ -178,3 +179,26 @@ class ServiceTerminated(PodmanError):
     def __init__(self, code: int) -> None:
         msg = f"The Podman service has terminated with error code {code}"
         super().__init__(msg)
+
+
+class SSHKnownHostsError(PodmanError):
+    _PATTERN = re.compile(r"knownhosts:[^\r\n]*?known_hosts(?::(\d+))?(?::|\s|$)")
+
+    def __init__(self, line_number: int | None = None) -> None:
+        self.line_number = line_number or None
+        loc = f"line {self.line_number}" if self.line_number else "any malformed lines"
+        super().__init__(
+            "Dangerzone could not connect to its sandbox because ~/.ssh/known_hosts "
+            f"contains a malformed entry. Please fix or remove {loc} and try again."
+        )
+
+    @classmethod
+    def from_process_error(
+        cls, error: subprocess.CalledProcessError
+    ) -> "SSHKnownHostsError | None":
+        # Go's x/crypto/ssh/knownhosts fails on malformed lines OpenSSH ignores.
+        for out in (error.stderr or "", error.stdout or ""):
+            text = out.decode(errors="replace") if isinstance(out, bytes) else out
+            if m := cls._PATTERN.search(text):
+                return cls(int(m[1]) if m[1] else None)
+        return None

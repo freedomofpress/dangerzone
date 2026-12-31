@@ -1,14 +1,17 @@
 import json
 import platform
+import re
 from collections.abc import Callable
 from unittest.mock import MagicMock
 
 import pytest
+from click.testing import CliRunner
 from pytest_mock import MockerFixture
 from pytest_subprocess import FakeProcess
 
 from dangerzone import errors as dz_errors
 from dangerzone.isolation_provider.qubes import is_qubes_native_conversion
+from dangerzone.podman import cli as podman_cli
 from dangerzone.podman import errors
 from dangerzone.podman.machine import PodmanMachineManager
 from dangerzone.util import get_version
@@ -303,3 +306,69 @@ def test_initialize_machine_with_timezone(
     machine_manager.init(timezone="America/New_York")
     assert rec_list.call_count() == 1
     assert rec_init.call_count() == 1
+
+
+@pytest.mark.parametrize(
+    ("stderr", "expected_line"),
+    [
+        (b"knownhosts: /Users/a/.ssh/known_hosts:45: illegal base64\n", 45),
+        (b"knownhosts: /Users/Jane Doe/.ssh/known_hosts:12: key short\n", 12),
+        (b"knownhosts: C:\\Users\\a\\.ssh\\known_hosts:108: short read\r\n", 108),
+        (b"Error: knownhosts: /Users/a/.ssh/known_hosts: bad format\n", None),
+        (b"knownhosts: /Users/a/.ssh/known_hosts:0: invalid marker\n", None),
+    ],
+)
+def test_start_machine_known_hosts_error(
+    machine_manager: PodmanMachineManager,
+    podman_register: Callable,
+    mocker: MockerFixture,
+    stderr: bytes,
+    expected_line: int | None,
+) -> None:
+    mocker.patch.object(machine_manager, "list_other_running_machines", return_value=[])
+    podman_register(
+        ["machine", "start", machine_manager.name], returncode=125, stderr=stderr
+    )
+    with pytest.raises(errors.SSHKnownHostsError) as exc_info:
+        machine_manager.start()
+    assert exc_info.value.line_number == expected_line
+    msg = str(exc_info.value)
+    assert "~/.ssh/known_hosts" in msg and "fix or remove" in msg.lower()
+    expected_refs = {f"line {expected_line}"} if expected_line else set()
+    assert set(re.findall(r"line \d+", msg)) == expected_refs
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        b"Error: ssh: handshake failed: knownhosts: key mismatch\n",
+        b"Error: unable to connect: Connection refused\n",
+        b"Offending ED25519 key in /Users/a/.ssh/known_hosts:45\n",
+        b"Error: open /Users/a/.ssh/known_hosts: permission denied\n",
+    ],
+)
+def test_podman_unrelated_ssh_errors_stay_command_error(
+    machine_manager: PodmanMachineManager, podman_register: Callable, stderr: bytes
+) -> None:
+    podman_register(["image", "list"], returncode=125, stderr=stderr)
+    with pytest.raises(errors.CommandError):
+        machine_manager.podman.run(["image", "list"])
+
+
+def test_podman_cli_start_known_hosts_error(
+    machine_manager: PodmanMachineManager,
+    podman_register: Callable,
+    mocker: MockerFixture,
+) -> None:
+    mocker.patch("dangerzone.startup.WSLInstallTask.should_skip", return_value=True)
+    mocker.patch.object(
+        PodmanMachineManager, "list_other_running_machines", return_value=[]
+    )
+    podman_register(
+        ["machine", "start", machine_manager.name],
+        returncode=125,
+        stderr=b"knownhosts: /Users/a/.ssh/known_hosts:45: illegal base64\n",
+    )
+    result = CliRunner().invoke(podman_cli.main, ["start"])
+    assert result.exit_code != 0
+    assert "~/.ssh/known_hosts" in result.output and "line 45" in result.output

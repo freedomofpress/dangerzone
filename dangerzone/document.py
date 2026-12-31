@@ -1,4 +1,5 @@
 import enum
+import errno
 import logging
 import os
 import platform
@@ -6,6 +7,7 @@ import re
 import secrets
 import stat
 import sys
+import tempfile
 from io import BytesIO
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import BinaryIO
@@ -90,6 +92,32 @@ class Document:
             raise errors.InputFileNotReadableException() from e
 
     @staticmethod
+    def _is_write_denied(err: OSError) -> bool:
+        return isinstance(err, PermissionError) or err.errno == errno.EROFS
+
+    @staticmethod
+    def is_dir_writable(path: Path | str) -> bool:
+        # Probe with a temp file; os.access(..., os.W_OK) ignores Windows ACLs and RO mounts.
+        if not os.path.isdir(path):
+            return False
+        try:
+            with tempfile.TemporaryFile(dir=path, prefix=".dangerzone-"):
+                return True
+        except OSError:
+            return False
+
+    @staticmethod
+    def validate_output_dir(path: Path | str) -> str:
+        new_path = os.path.abspath(path) if path else ""
+        if not new_path or not os.path.exists(new_path):
+            raise errors.NonExistantOutputDirException()
+        if not os.path.isdir(new_path):
+            raise errors.OutputDirIsNotDirException()
+        if not Document.is_dir_writable(new_path):
+            raise errors.UnwriteableOutputDirException()
+        return new_path
+
+    @staticmethod
     def validate_output_filename(filename: str) -> None:
         if not filename.endswith(".pdf"):
             raise errors.NonPDFOutputFileException()
@@ -107,9 +135,7 @@ class Document:
                 # filename contains illegal characters
                 raise errors.IllegalOutputFilenameException(match.group(0))
 
-        if not os.access(Path(filename).parent, os.W_OK):
-            # in unwriteable directory
-            raise errors.UnwriteableOutputDirException()
+        Document.validate_output_dir(Path(filename).parent)
 
     @staticmethod
     def sanitize_basename(filename: str) -> str:
@@ -119,8 +145,12 @@ class Document:
         return str(Path(filename).parent / _sanitized_basename)
 
     def validate_default_archive_dir(self) -> None:
-        """Checks if archive dir can be created"""
-        if not os.access(self.default_archive_dir.parent, os.W_OK):
+        archive_dir = self.default_archive_dir
+        if not self.is_dir_writable(archive_dir.parent) or (
+            archive_dir.exists()
+            and not self._is_dir_link(archive_dir)
+            and not self.is_dir_writable(archive_dir)
+        ):
             raise errors.UnwriteableArchiveDirException()
 
     @staticmethod
@@ -240,16 +270,21 @@ class Document:
             f"Archiving doc {self.id} to"
             f" {util.replace_control_chars(str(new_file_path))}"
         )
-        if self._is_dir_link(archive_dir):
-            # If we find a symlink, replace it with a real directory instead.
-            log.warning(
-                f"Replacing symbolic link '{self.sanitized_archive_dir}' with a directory"
-            )
-            self._remove_link(archive_dir)
-        Path.mkdir(archive_dir, exist_ok=True)
-        # On Windows, moving the file will fail if it already exists.
-        new_file_path.unlink(missing_ok=True)
-        old_file_path.rename(new_file_path)
+        try:
+            if self._is_dir_link(archive_dir):
+                # If we find a symlink, replace it with a real directory instead.
+                log.warning(
+                    f"Replacing symbolic link '{self.sanitized_archive_dir}' with a directory"
+                )
+                self._remove_link(archive_dir)
+            Path.mkdir(archive_dir, exist_ok=True)
+            # On Windows, moving the file will fail if it already exists.
+            new_file_path.unlink(missing_ok=True)
+            old_file_path.rename(new_file_path)
+        except OSError as e:
+            if self._is_write_denied(e):
+                raise errors.UnwriteableArchiveDirException() from e
+            raise
 
     @property
     def default_archive_dir(self) -> Path:
@@ -281,21 +316,18 @@ class Document:
         if self.writes_to_stdout:
             sys.stdout.buffer.write(pdf_data)
         else:
-            with open(self.output_filename, "wb") as f:
-                f.write(pdf_data)
+            try:
+                with open(self.output_filename, "wb") as f:
+                    f.write(pdf_data)
+            except OSError as e:
+                if self._is_write_denied(e):
+                    raise errors.UnwriteableOutputDirException() from e
+                raise
 
     def set_output_dir(self, path: str) -> None:
         # keep the same name
         old_filename = os.path.basename(self.output_filename)
-
-        new_path = os.path.abspath(path)
-        if not os.path.exists(new_path):
-            raise errors.NonExistantOutputDirException()
-        if not os.path.isdir(new_path):
-            raise errors.OutputDirIsNotDirException()
-        if not os.access(new_path, os.W_OK):
-            raise errors.UnwriteableOutputDirException()
-
+        new_path = self.validate_output_dir(path)
         self._output_filename = os.path.join(new_path, old_filename)
 
     def is_unconverted(self) -> bool:

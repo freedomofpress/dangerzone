@@ -1,12 +1,15 @@
+import errno
 import os
 import platform
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from pytest_mock import MockerFixture
 
 from dangerzone import errors
 from dangerzone.document import ARCHIVE_SUBDIR, SAFE_EXTENSION, Document
+from dangerzone.isolation_provider.dummy import Dummy
 
 
 def test_input_sample_init(sample_pdf: str) -> None:
@@ -286,3 +289,74 @@ def test_data_output_filename_set(tmp_path: Path) -> None:
     out = str(tmp_path / "safe.pdf")
     d = Document(data=b"content", output_filename=out)
     assert d.output_filename == os.path.abspath(out)
+
+
+def test_is_dir_writable_and_validate_output_dir(tmp_path: Path) -> None:
+    probe = tmp_path / "probe"
+    probe.mkdir()
+    assert Document.is_dir_writable(probe) and list(probe.iterdir()) == []
+    (probe / "f").touch()
+    for bad in (probe / "f", probe / "missing", ""):
+        assert not Document.is_dir_writable(bad)
+    with pytest.raises(errors.NonExistantOutputDirException):
+        Document.validate_output_dir("")
+
+
+def test_writability_probe_catches_acl_when_os_access_allows(
+    sample_pdf: str, tmp_path: Path, mocker: MockerFixture
+) -> None:
+    mocker.patch("os.access", return_value=True)
+    mocker.patch("tempfile.TemporaryFile", side_effect=PermissionError("Access denied"))
+    with pytest.raises(
+        errors.UnwriteableOutputDirException, match="destination folder"
+    ):
+        Document(sample_pdf, str(tmp_path / "safe.pdf"))
+    doc = Document(sample_pdf)
+    with pytest.raises(errors.UnwriteableOutputDirException):
+        doc.set_output_dir(str(tmp_path))
+    with pytest.raises(errors.UnwriteableArchiveDirException):
+        doc.validate_default_archive_dir()
+
+
+@pytest.mark.skipif(platform.system() == "Windows", reason="Unix-specific")
+def test_validate_default_archive_dir_unwriteable_existing_subdir(
+    tmp_path: Path,
+) -> None:
+    doc_path = tmp_path / "doc.pdf"
+    doc_path.touch()
+    archive_dir = tmp_path / ARCHIVE_SUBDIR
+    archive_dir.mkdir()
+    os.chmod(archive_dir, 0o500)
+    try:
+        with pytest.raises(errors.UnwriteableArchiveDirException):
+            Document(str(doc_path)).validate_default_archive_dir()
+    finally:
+        os.chmod(archive_dir, 0o700)
+
+
+@pytest.mark.parametrize(
+    "exc", [PermissionError(errno.EACCES, ""), OSError(errno.EROFS, "")]
+)
+def test_write_and_archive_errors_are_actionable(
+    tmp_path: Path, mocker: MockerFixture, exc: OSError
+) -> None:
+    doc_path = tmp_path / "doc.pdf"
+    doc_path.write_bytes(b"%PDF")
+    doc = Document(str(doc_path))
+    mocker.patch("builtins.open", side_effect=exc)
+    with pytest.raises(errors.UnwriteableOutputDirException):
+        doc.write(b"%PDF")
+    mocker.patch.object(Path, "mkdir", side_effect=exc)
+    with pytest.raises(errors.UnwriteableArchiveDirException):
+        doc.archive()
+
+
+@pytest.mark.skipif(platform.system() == "Windows", reason="Unix-specific")
+def test_convert_to_readonly_dir_reports_actionable_error(readonly_doc: Path) -> None:
+    doc = Document(str(readonly_doc))
+    errs: list[str] = []
+    Dummy().convert(
+        doc, None, lambda err, text, _pct: errs.append(text) if err else None
+    )
+    assert doc.is_failed()
+    assert errs == [str(errors.UnwriteableOutputDirException())]

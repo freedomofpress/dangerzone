@@ -1,4 +1,6 @@
+import os
 import platform
+import shutil
 import sys
 from collections.abc import Generator
 from pathlib import Path
@@ -67,6 +69,19 @@ def unreadable_pdf(tmp_path: Path) -> str:
     file_path = tmp_path / "document.pdf"
     file_path.touch(mode=0o000)
     return str(file_path)
+
+
+@pytest.fixture
+def readonly_doc(sample_pdf: str, tmp_path: Path) -> Generator[Path, None, None]:
+    readonly_dir = tmp_path / "readonly"
+    readonly_dir.mkdir()
+    doc_path = readonly_dir / "doc.pdf"
+    shutil.copy(sample_pdf, doc_path)
+    os.chmod(readonly_dir, 0o500)
+    try:
+        yield doc_path
+    finally:
+        os.chmod(readonly_dir, 0o700)
 
 
 @pytest.fixture
